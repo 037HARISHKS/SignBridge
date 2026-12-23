@@ -1,0 +1,9 @@
+# SignBridge AI — model training / evaluation / export (CPU only).
+# On Linux/Windows install the CPU-only PyTorch wheel first to avoid pulling CUDA:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+numpy>=1.26
+pandas>=2.1
+torch>=2.2
+onnx>=1.16
+onnxruntime>=1.18
+pytest>=8.0

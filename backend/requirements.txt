@@ -1,0 +1,9 @@
+# SignBridge AI — backend API (lightweight, CPU only)
+fastapi>=0.115
+uvicorn>=0.30
+pydantic[email]>=2.7
+pydantic-settings>=2.3
+SQLAlchemy>=2.0
+bcrypt>=4.1
+PyJWT>=2.8
+httpx>=0.27

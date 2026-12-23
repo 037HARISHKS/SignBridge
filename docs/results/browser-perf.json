@@ -1,0 +1,46 @@
+{
+  "measured_at": "2026-12-23T03:57:53.878Z",
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 8,
+    "cpu_model": "Apple M1",
+    "ram_gb": 17
+  },
+  "browser": "chromium 159.0.8154.113 (headless, fake camera = hand photo 640x480)",
+  "note": "Synthetic test model used only to exercise inference timing; accuracy is not measured here.",
+  "model_benchmark": {
+    "download_ms": 6,
+    "session_load_ms": 216,
+    "mean_ms": 0.138,
+    "p50_ms": 0.1,
+    "p95_ms": 0.3
+  },
+  "recognition_target_8fps": {
+    "achieved_fps_avg": 7.9,
+    "landmark_ms_avg": 29.479999999999997,
+    "inference_ms_avg": 0.705,
+    "mediapipe_load_ms": 608,
+    "model_load_ms": 325,
+    "delegate": "GPU",
+    "cpu_pressure": "nominal",
+    "js_heap": "48 MB"
+  },
+  "recognition_target_15fps": {
+    "achieved_fps_avg": 13.8,
+    "landmark_ms_avg": 27.370000000000005,
+    "inference_ms_avg": 0.461,
+    "mediapipe_load_ms": 509,
+    "model_load_ms": 226,
+    "delegate": "GPU",
+    "cpu_pressure": "nominal",
+    "js_heap": "45 MB"
+  },
+  "call": {
+    "caption_round_trip_ms_ema": 34,
+    "network_rtt_ms": 0,
+    "route": "host",
+    "sending_video": "640×480 @ 15 fps",
+    "ten_captions_wall_ms": 1651
+  }
+}

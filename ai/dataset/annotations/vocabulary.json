@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "language": "Indian Sign Language (ISL)",
+  "notes": "Glosses for the initial isolated-sign vocabulary. This file defines the label set only; it does not describe how each sign is performed. Use the ISLRTC dictionary (https://islrtc.nic.in) or a fluent ISL signer as the reference for each sign and record consistently. The special label _background is for non-sign movement and resting hands and helps the model reject unknown input.",
+  "signs": [
+    {"gloss": "HELLO", "english": "hello", "pos": "greeting", "category": "Social"},
+    {"gloss": "THANK-YOU", "english": "thank you", "pos": "greeting", "category": "Social"},
+    {"gloss": "SORRY", "english": "sorry", "pos": "greeting", "category": "Social"},
+    {"gloss": "PLEASE", "english": "please", "pos": "particle", "category": "Social"},
+    {"gloss": "YES", "english": "yes", "pos": "response", "category": "Social"},
+    {"gloss": "NO", "english": "no", "pos": "response", "category": "Social"},
+    {"gloss": "GOOD", "english": "good", "pos": "adjective", "category": "Social"},
+    {"gloss": "I", "english": "I", "pos": "pronoun", "category": "People"},
+    {"gloss": "YOU", "english": "you", "pos": "pronoun", "category": "People"},
+    {"gloss": "FRIEND", "english": "friend", "pos": "noun", "category": "People"},
+    {"gloss": "DOCTOR", "english": "doctor", "pos": "noun", "category": "People"},
+    {"gloss": "WHAT", "english": "what", "pos": "wh", "category": "Questions"},
+    {"gloss": "WHERE", "english": "where", "pos": "wh", "category": "Questions"},
+    {"gloss": "HOW", "english": "how", "pos": "wh", "category": "Questions"},
+    {"gloss": "NAME", "english": "name", "pos": "noun", "category": "Questions"},
+    {"gloss": "TODAY", "english": "today", "pos": "time", "category": "Time"},
+    {"gloss": "TOMORROW", "english": "tomorrow", "pos": "time", "category": "Time"},
+    {"gloss": "YESTERDAY", "english": "yesterday", "pos": "time", "category": "Time"},
+    {"gloss": "TIME", "english": "time", "pos": "noun", "category": "Time"},
+    {"gloss": "MEETING", "english": "meeting", "pos": "noun", "category": "Places & things"},
+    {"gloss": "HOME", "english": "home", "pos": "noun", "category": "Places & things"},
+    {"gloss": "WORK", "english": "work", "pos": "noun", "category": "Places & things"},
+    {"gloss": "WATER", "english": "water", "pos": "noun", "category": "Places & things"},
+    {"gloss": "FOOD", "english": "food", "pos": "noun", "category": "Places & things"},
+    {"gloss": "HELP", "english": "help", "pos": "verb", "category": "Actions"},
+    {"gloss": "WANT", "english": "want", "pos": "verb", "category": "Actions"},
+    {"gloss": "GO", "english": "go", "pos": "verb", "category": "Actions"},
+    {"gloss": "COME", "english": "come", "pos": "verb", "category": "Actions"},
+    {"gloss": "UNDERSTAND", "english": "understand", "pos": "verb", "category": "Actions"},
+    {"gloss": "NOT", "english": "not", "pos": "negation", "category": "Actions"}
+  ],
+  "special_labels": [
+    {"gloss": "_background", "english": "", "pos": "special", "category": "Special", "description": "Resting hands, scratching, adjusting glasses, other non-sign movement. Recommended: record as many _background samples as for a typical sign."}
+  ]
+}

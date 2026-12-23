@@ -1,0 +1,5 @@
+# Optional: only needed to extract landmarks from existing video files
+# (e.g. a licensed ISL dataset). Browser-based collection does not need these.
+-r requirements.txt
+opencv-python-headless>=4.9
+mediapipe>=0.10.14

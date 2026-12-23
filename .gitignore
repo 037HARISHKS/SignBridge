@@ -1,0 +1,33 @@
+# secrets / local config
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/
+
+# node
+node_modules/
+frontend/dist/
+frontend/public/vendor/
+frontend/public/models/mediapipe/
+test-results/
+playwright-report/
+
+# dataset & models (personal data: landmark recordings of consenting participants)
+ai/dataset/raw/*
+!ai/dataset/raw/.gitkeep
+ai/dataset/processed/*
+!ai/dataset/processed/.gitkeep
+ai/dataset/synthetic/
+ai/models/*
+!ai/models/.gitkeep
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

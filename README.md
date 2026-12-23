@@ -1,0 +1,154 @@
+# SignBridge AI
+
+**Real-time Indian Sign Language video-call translator using WebRTC and edge AI.**
+
+Two people join a peer-to-peer video call. The signer's browser recognises
+isolated ISL signs from the webcam (MediaPipe landmarks → small GRU in ONNX
+Runtime Web). It turns them into English captions and sends them to the other
+participant, whose browser can read them aloud. No GPU, no paid APIs, and no
+webcam video is uploaded for recognition.
+
+> **Scope:** an isolated-sign recognition prototype for a small vocabulary
+> (30 signs defined). It is **not** a general or continuous ISL translator.
+> No trained ISL model ships with the project: you must collect consented data
+> and train one (instructions below). Until then, the app runs landmark tracking,
+> calls, typed captions and speech, and says clearly that no model is active.
+
+## Features
+
+- **Video calls:** create/join by link; P2P audio and video; mic/camera
+  controls; screen sharing; connection status; ICE restart and signaling
+  reconnect; STUN by default, TURN with short-lived credentials.
+- **Edge recognition:** MediaPipe hands + pose-lite, adaptive 3–15 FPS sampling,
+  a Web Worker running the ONNX model, landmark overlay, live FPS and latency
+  metrics, and a switch to turn recognition off while the call continues.
+- **Safe decoding:** confidence threshold, top-2 margin, stability, a background
+  class and duplicate suppression. Anything uncertain is shown as "unknown sign".
+- **Captions:** a gloss sentence builder; ISL-to-English rule engine; optional
+  local LLM polish (Ollama) that is rejected if it changes the content; partial
+  captions while signing; review/edit before sending; corrections; typed
+  replies; delivery acknowledgements.
+- **Speech:** Web Speech API voice, language, rate and on/off, with duplicate
+  suppression.
+- **Data and model tooling:** consented landmark-only collection studio;
+  annotation (replay, ok/bad, relabel); validation; participant-independent
+  splits; CPU training with augmentation; metrics (accuracy, macro P/R/F1,
+  confusion matrix, unknown-sign threshold table); ONNX export with a parity
+  check; model registry; model performance dashboard.
+- **Accounts and privacy:** bcrypt + JWT, room tokens, rate limits, opt-in
+  caption history, delete history/account.
+- **UI:** landing, register, login, dashboard, call room, recognition studio,
+  vocabulary explorer, model performance, call history, settings; light/dark
+  theme; keyboard shortcuts in calls (M, V, A, S); accessible markup.
+
+## Requirements
+
+Python 3.11+ · Node.js 20.12+ · Chrome/Edge (recommended) · ~1.5 GB disk for
+dependencies. Optional: `ffmpeg` (E2E tests) and Ollama (LLM polish).
+Developed on an Apple M1 (16 GB); defaults target dual/quad-core, 4–8 GB laptops
+with integrated graphics. See `docs/RESULTS.md` for the environment inspection
+and measured performance.
+
+## Quick start
+
+```bash
+cd signbridge
+scripts/setup.sh      # venv + Python deps (CPU-only torch), npm installs, MediaPipe models, .env with a random JWT_SECRET
+scripts/dev.sh        # backend :8000, signaling :4000, frontend :5173
+```
+
+Open **http://localhost:5173**, register, and create a meeting. For a second
+participant, use an incognito/guest window or another browser, with a second
+account.
+
+Or start each service yourself:
+
+```bash
+cd backend   && ../.venv/bin/uvicorn app.main:app --reload --port 8000
+cd signaling && npm start
+cd frontend  && npm run dev
+```
+
+## Train the recogniser on real ISL data
+
+1. **Collect:** Recognition Studio → *Collect data*. Enter a pseudonymous
+   participant ID, confirm consent, pick a sign and record 5 repetitions (2 s
+   each). Repeat for every sign and `_background`, with **at least 3 people**.
+   Use the ISLRTC dictionary or a fluent signer as the reference.
+2. **Review:** Studio → *Dataset* (replay, mark bad samples).
+3. **Validate:** `.venv/bin/python -m ai.scripts.validate_dataset`
+4. **Train:** `.venv/bin/python -m ai.training.train` (CPU; writes `ai/models/<version>/`)
+5. **Use:** the backend picks up the newest real model automatically (Model page
+   → *Make active* for admins in `ADMIN_EMAILS`). Recognition then works in the
+   Studio and in calls.
+6. **Report:** the Model page and `ai/models/<version>/evaluation.json` contain
+   participant-independent test metrics.
+
+External datasets (e.g. INCLUDE, CC BY 4.0) can be converted with
+`ai/scripts/extract_landmarks_from_video.py`. See `docs/DATASETS.md` for the
+dataset investigation, licences, the consent workflow and split rules.
+
+## Tests
+
+```bash
+scripts/test.sh                 # 88 Python + 6 signaling + 25 frontend unit tests + typecheck
+tests/e2e/run.sh                # 5 end-to-end tests: two real Chrome sessions, real WebRTC, real hand landmarks
+```
+
+See `docs/TESTING.md` for coverage, the manual two-browser guide (same machine
+and LAN/HTTPS), performance testing, security checks and the acceptance-criteria
+status.
+
+## Project structure
+
+```
+signbridge/
+├── frontend/              React + TS + Vite + Tailwind
+│   └── src/
+│       ├── ai/            features.ts (= Python), landmarker, recognizer, decoder, sentence builder, ONNX
+│       ├── workers/       inference.worker.ts (features → window → ONNX)
+│       ├── webrtc/        peer (perfect negotiation), signaling, media, caption protocol
+│       ├── hooks/         useCall, useSignRecognition
+│       ├── pages/ components/ contexts/ services/ utils/
+├── backend/               FastAPI
+│   ├── app/{api,core,models,schemas,services,database}
+│   │   └── services/translation/   rule engine, lexicon, optional Ollama
+│   └── tests/
+├── signaling/             Node + Express + Socket.io (src/, test/)
+├── ai/
+│   ├── training/          features.py, dataset.py, augment.py, model.py, train.py, export.py
+│   ├── evaluation/        metrics.py, evaluate.py
+│   ├── scripts/           validate/split/annotate, synthetic data, video extraction, fixtures
+│   ├── dataset/{raw,processed,annotations/vocabulary.json}
+│   ├── models/            exported model versions (git-ignored)
+│   └── tests/
+├── shared/                feature_spec.json + cross-language fixtures
+├── tests/e2e/             Playwright two-browser tests
+├── docs/                  ARCHITECTURE, DATASETS, TESTING, RESULTS, DEPLOYMENT, REPORT
+└── scripts/               setup.sh, dev.sh, test.sh
+```
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| `docs/ARCHITECTURE.md` | Components, design decisions, feature spec, ER/sequence/use-case diagrams |
+| `docs/DATASETS.md` | ISL dataset investigation (availability, licences), collection workflow, splits |
+| `docs/TESTING.md` | Automated and manual tests, security checks, acceptance criteria |
+| `docs/RESULTS.md` | Environment inspection and all measured numbers |
+| `docs/DEPLOYMENT.md` | HTTPS, reverse proxy, STUN/TURN setup and security |
+| `docs/REPORT.md` | Final-year report draft (abstract → conclusion, UML) |
+
+## Troubleshooting
+
+- **Camera blocked on another device:** browsers require HTTPS except on
+  localhost. See *Manual test B* in `docs/TESTING.md`.
+- **Calls connect on the same Wi-Fi but not across networks:** configure TURN
+  (`docs/DEPLOYMENT.md`).
+- **"No trained model":** expected until you train one. Landmarks, calls,
+  typed captions and speech still work.
+- **Slow laptop:** lower *Target sampling rate*, keep *Adaptive sampling* on,
+  switch off *Track upper body* only if your model was trained without pose, or
+  turn recognition off during the call.
+- **Ports in use:** change `SIGNALING_PORT`, uvicorn `--port`, or Vite `--port`
+  (the Vite proxy reads `BACKEND_URL` / `SIGNALING_URL`).
