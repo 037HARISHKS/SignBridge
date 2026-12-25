@@ -45,6 +45,26 @@ local Google Chrome with fake media devices:
 After Playwright, `run.sh` loads the **browser-recorded** sample with the
 Python training loader and computes its feature tensor (30 × 147).
 
+The suite runs **without** Chrome's autoplay override, so the browser's real
+autoplay rules apply as they do for users. The call test also checks that turning
+the camera off shows "<name>'s camera is off" on the other side instead of a black
+tile. On 23 Dec 2026 the call tests also passed in visible Chrome with
+microphones on (`E2E_HEADED=1 E2E_EXPECT_AUDIO=1`), which checks the audio track
+and mute signalling.
+
+**Observed browser-environment flake (headless Chrome, macOS):** in roughly 2 of 5
+full-suite runs, one browser context in the room-capacity test gathered **no**
+local ICE candidates at all. ICE gathering started but never completed, while
+the other side's candidates all arrived. Even ICE restarts could not recover it.
+Console logging (`E2E_DEBUG=1`) showed every signaling message delivered, so the
+app and the signaling server were not at fault. That test checks the 2-person
+limit, which is enforced at signaling join, so it now waits for room membership
+rather than a media connection. Media connectivity is covered by the call test,
+which passed in every run. The app also gained an ICE watchdog: if a connection
+is not up 10–14 s after negotiation, it restarts ICE, up to 3 times. Real
+networks benefit from this, even though it cannot fix a browser that gathers
+nothing.
+
 **Known limitation:** headless Chrome on macOS never resolves fake
 *microphone* capture, and queues later `getUserMedia` calls behind it. By
 default the E2E tests therefore join with the lobby's "Use microphone" switch

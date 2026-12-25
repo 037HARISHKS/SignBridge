@@ -69,12 +69,19 @@ test('a trained model runs in the browser worker (synthetic test model)', async 
   test.skip(!version, 'E2E_MODEL_VERSION not set');
   const admin = await apiToken(request, process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@example.com', 'Admin');
   const auth = { Authorization: `Bearer ${admin}` };
+  const page = await loginPage(context, admin);
+
+  // Regression: open recognition while NO model is active (as when recording data)...
+  await page.goto('/studio');
+  await expect(page.getByText('No trained model yet')).toBeVisible({ timeout: 60_000 });
+
+  // ...then a model becomes active while the page stays open (e.g. training finished).
   await request.post('/api/models/rescan', { headers: auth });
   const act = await request.post(`/api/models/${version}/activate`, { headers: auth });
   expect(act.ok(), await act.text()).toBeTruthy();
 
-  const page = await loginPage(context, admin);
-  await page.goto('/model');
+  // In-app navigation only (no reload): the new model must be picked up.
+  await page.getByRole('link', { name: 'Model performance' }).click();
   await expect(page.getByText('Synthetic test model')).toBeVisible();
   await page.getByRole('button', { name: 'Run benchmark (200 inferences)' }).click();
   await expect(page.getByText('Mean inference')).toBeVisible({ timeout: 60_000 });
@@ -82,7 +89,7 @@ test('a trained model runs in the browser worker (synthetic test model)', async 
   expect(mean).toMatch(/^\d+\.\d{3} ms$/);
 
   // live recognition with the model: predictions appear for the hand in view
-  await page.goto('/studio');
+  await page.getByRole('link', { name: 'Recognition Studio' }).click();
   await expect(page.getByText(/SYNTHETIC test data/)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByLabel('Top predictions').locator('li').first()).toBeVisible({ timeout: 60_000 });
 });

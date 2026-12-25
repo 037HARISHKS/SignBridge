@@ -26,6 +26,8 @@ export class PeerSession {
   private ignoreOffer = false;
   private settingRemoteAnswer = false;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
+  private watchdog: ReturnType<typeof setTimeout> | undefined;
+  private watchdogRestarts = 0;
   private remoteStream = new MediaStream();
   private lastBytes = { out: 0, in: 0, t: 0 };
   private closed = false;
@@ -67,8 +69,12 @@ export class PeerSession {
         this.makingOffer = false;
       }
     };
+    this.pc.onicegatheringstatechange = () => console.info(`[peer] gathering=${this.pc.iceGatheringState}`);
     this.pc.onicecandidate = ({ candidate }) => {
-      if (candidate) cb.sendSignal({ candidate: candidate.toJSON() });
+      if (candidate) {
+        console.debug(`[peer] local candidate ${candidate.type ?? '?'} ${candidate.protocol ?? ''}`);
+        cb.sendSignal({ candidate: candidate.toJSON() });
+      }
     };
     this.pc.ontrack = ({ track }) => {
       this.remoteStream.getTracks().filter((t) => t.kind === track.kind).forEach((t) => this.remoteStream.removeTrack(t));
@@ -77,13 +83,42 @@ export class PeerSession {
       this.remoteStream = new MediaStream(this.remoteStream.getTracks());
       cb.onRemoteStream(this.remoteStream);
     };
+    this.pc.oniceconnectionstatechange = () => console.info(`[peer] ice=${this.pc.iceConnectionState}`);
+    this.pc.onsignalingstatechange = () => console.info(`[peer] signaling=${this.pc.signalingState}`);
     this.pc.onconnectionstatechange = () => {
       const state = this.pc.connectionState;
+      console.info(`[peer] connection=${state} (polite=${this.polite})`);
       cb.onConnectionState(state);
       clearTimeout(this.restartTimer);
-      if (state === 'failed') this.restartIce();
+      if (state === 'connected') {
+        this.watchdogRestarts = 0;
+        clearTimeout(this.watchdog);
+      }
+      if (state === 'failed') {
+        this.restartIce();
+        this.armWatchdog();
+      }
       if (state === 'disconnected') this.restartTimer = setTimeout(() => this.pc.connectionState === 'disconnected' && this.restartIce(), 4000);
     };
+    this.armWatchdog();
+  }
+
+  /**
+   * A connection can sit in "connecting" indefinitely (lost ICE candidates
+   * during an offer collision, flaky mDNS, NAT rebinding) without ever reaching
+   * "failed". If it is not up a while after negotiation settled, restart ICE.
+   * The impolite peer acts first; the polite one later, so they rarely collide.
+   */
+  private armWatchdog(delay = this.polite ? 14000 : 10000): void {
+    clearTimeout(this.watchdog);
+    this.watchdog = setTimeout(() => {
+      if (this.closed || this.pc.connectionState === 'connected') return;
+      if (this.pc.signalingState !== 'stable') return this.armWatchdog(3000); // still negotiating
+      if (this.watchdogRestarts >= 3) return;
+      this.watchdogRestarts++;
+      this.restartIce();
+      this.armWatchdog(10000 * (this.watchdogRestarts + 1));
+    }, delay);
   }
 
   restartIce(): void {
@@ -99,6 +134,7 @@ export class PeerSession {
         const readyForOffer = !this.makingOffer && (this.pc.signalingState === 'stable' || this.settingRemoteAnswer);
         const collision = description.type === 'offer' && !readyForOffer;
         this.ignoreOffer = !this.polite && collision;
+        if (collision) console.info(`[peer] offer collision (${this.ignoreOffer ? 'ignoring' : 'accepting'} remote offer)`);
         if (this.ignoreOffer) return;
         this.settingRemoteAnswer = description.type === 'answer';
         await this.pc.setRemoteDescription(description);
@@ -108,6 +144,7 @@ export class PeerSession {
           this.cb.sendSignal({ description: this.pc.localDescription?.toJSON() });
         }
       } else if (candidate) {
+        console.debug(`[peer] remote candidate received (remoteDescription=${Boolean(this.pc.remoteDescription)})`);
         try {
           await this.pc.addIceCandidate(candidate);
         } catch (err) {
@@ -175,6 +212,7 @@ export class PeerSession {
   close(): void {
     this.closed = true;
     clearTimeout(this.restartTimer);
+    clearTimeout(this.watchdog);
     this.pc.onnegotiationneeded = null;
     this.pc.onicecandidate = null;
     this.pc.ontrack = null;

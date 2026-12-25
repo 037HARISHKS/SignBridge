@@ -1,6 +1,6 @@
 // Recognition widgets shared by the call room and the Recognition Studio.
 import { AlertTriangle, X } from 'lucide-react';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { GlossItem } from '../ai/glossBuffer';
 import type { DecoderEvent } from '../ai/postprocess';
 import type { RecognizerStats } from '../ai/recognizer';
@@ -10,14 +10,33 @@ import { Badge, cx } from './ui';
 export function VideoView({ stream, muted, mirrored, videoRef, className, label }: { stream: MediaStream | null; muted?: boolean; mirrored?: boolean; videoRef?: RefObject<HTMLVideoElement | null>; className?: string; label: string }) {
   const own = useRef<HTMLVideoElement | null>(null);
   const ref = videoRef ?? own;
+  const [blocked, setBlocked] = useState(false);
   useEffect(() => {
     const v = ref.current;
     if (v && v.srcObject !== stream) {
       v.srcObject = stream;
-      if (stream) v.play().catch(() => undefined);
+      if (stream) {
+        v.play()
+          .then(() => setBlocked(false))
+          // Browsers may refuse to autoplay media with sound; offer a visible button instead of a silent black tile.
+          .catch((err: DOMException) => setBlocked(err?.name === 'NotAllowedError'));
+      }
     }
   }, [stream, ref]);
-  return <video ref={ref} aria-label={label} autoPlay playsInline muted={muted} className={cx('h-full w-full object-cover', mirrored && 'mirror', className)} />;
+  const video = <video ref={ref} aria-label={label} autoPlay playsInline muted={muted} className={cx('h-full w-full object-cover', mirrored && 'mirror', className)} />;
+  if (!blocked) return video;
+  return (
+    <div className="relative h-full w-full">
+      {video}
+      <button
+        type="button"
+        onClick={() => ref.current?.play().then(() => setBlocked(false)).catch(() => undefined)}
+        className="absolute inset-0 m-auto h-fit w-fit rounded-xl bg-white px-5 py-3 font-medium text-slate-900 shadow-lg"
+      >
+        Click to start video and sound
+      </button>
+    </div>
+  );
 }
 
 export function ConfidenceMeter({ value, threshold }: { value: number | null; threshold: number }) {

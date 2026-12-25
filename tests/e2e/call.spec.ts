@@ -6,6 +6,19 @@ import { registerViaUi, remoteVideoIsPlaying } from './helpers';
 // queues every later getUserMedia call behind it, so by default the tests join
 // with the lobby's "Use microphone" switch off. E2E_EXPECT_AUDIO=1 (headed run
 // or Linux CI) keeps the microphone on and also checks the audio track.
+// E2E_DEBUG=1 prints the browsers' [peer]/[signal] console lines.
+test.beforeEach(async ({ browser }) => {
+  if (!process.env.E2E_DEBUG || (browser as unknown as { __sbDebug?: boolean }).__sbDebug) return;
+  (browser as unknown as { __sbDebug?: boolean }).__sbDebug = true;
+  const orig = browser.newContext.bind(browser);
+  browser.newContext = (async (...args: Parameters<typeof orig>) => {
+    const ctx = await orig(...args);
+    const tag = Math.random().toString(36).slice(2, 5);
+    ctx.on('console', (m) => m.text().startsWith('[peer]') && console.log(`  ${tag} ${m.text()}`));
+    return ctx;
+  }) as typeof browser.newContext;
+});
+
 test.beforeEach(async ({ context }) => {
   if (!process.env.E2E_EXPECT_AUDIO) await context.addInitScript(() => localStorage.setItem('sb-use-mic', '0'));
 });
@@ -72,7 +85,10 @@ test('two users join one meeting: P2P video (+audio when available), captions bo
   await expect(a.getByRole('button', { name: 'Turn camera on (V)' })).toBeVisible();
   const videoEnabled = await a.getByLabel('Your camera').evaluate((el) => ((el as HTMLVideoElement).srcObject as MediaStream).getVideoTracks().every((t) => t.enabled));
   expect(videoEnabled).toBe(false);
+  await expect(b.getByText("Asha's camera is off")).toBeVisible(); // peer sees an explicit placeholder, not a black tile
   await a.getByRole('button', { name: 'Turn camera on (V)' }).click();
+  await expect(b.getByText("Asha's camera is off")).toBeHidden();
+  expect(await remoteVideoIsPlaying(b)).toBe(true);
   if (process.env.E2E_EXPECT_AUDIO) {
     await a.getByRole('button', { name: 'Mute microphone (M)' }).click();
     await expect(b.getByLabel('muted')).toBeVisible();
@@ -92,13 +108,13 @@ test('two users join one meeting: P2P video (+audio when available), captions bo
 });
 
 test('a third participant is refused (rooms are 1:1)', async ({ browser }) => {
-  const pages = await Promise.all(
-    [0, 1, 2].map(async () => {
-      const ctx = await browser.newContext();
-      if (!process.env.E2E_EXPECT_AUDIO) await ctx.addInitScript(() => localStorage.setItem('sb-use-mic', '0'));
-      return ctx.newPage();
-    }),
-  );
+  // Contexts are opened one at a time, as real users do.
+  const pages: import('@playwright/test').Page[] = [];
+  for (let i = 0; i < 3; i++) {
+    const ctx = await browser.newContext();
+    if (!process.env.E2E_EXPECT_AUDIO) await ctx.addInitScript(() => localStorage.setItem('sb-use-mic', '0'));
+    pages.push(await ctx.newPage());
+  }
   await registerViaUi(pages[0], 'Host');
   await pages[0].getByRole('button', { name: 'Create meeting' }).click();
   await expect(pages[0]).toHaveURL(/\/call\//);
@@ -107,7 +123,10 @@ test('a third participant is refused (rooms are 1:1)', async ({ browser }) => {
   await registerViaUi(pages[1], 'Second');
   await pages[1].goto(url);
   await pages[1].getByRole('button', { name: 'Join now' }).click({ timeout: 30_000 });
-  await expect(pages[1].getByText('connected', { exact: true })).toBeVisible();
+  // Capacity is enforced at signaling join, so wait until both are in the room
+  // (each sees the other's name); media connectivity is covered by the test above.
+  await expect(pages[1].getByText('Host', { exact: true })).toBeVisible();
+  await expect(pages[0].getByText('Second', { exact: true })).toBeVisible();
   await registerViaUi(pages[2], 'Third');
   await pages[2].goto(url);
   await pages[2].getByRole('button', { name: 'Join now' }).click({ timeout: 30_000 });

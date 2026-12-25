@@ -67,7 +67,11 @@ def sync_models(db: Session) -> list[ModelVersion]:
     return models
 
 
-def active_model(db: Session) -> ModelVersion | None:
+def active_model(db: Session, sync: bool = True) -> ModelVersion | None:
+    """The active model. Rescans MODELS_DIR first (cheap) so a model trained while
+    the server is running shows up everywhere without a restart."""
+    if sync:
+        sync_models(db)
     return db.scalars(select(ModelVersion).where(ModelVersion.is_active.is_(True),
                                                  ModelVersion.available.is_(True))).first()
 

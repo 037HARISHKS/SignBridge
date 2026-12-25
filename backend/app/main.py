@@ -27,7 +27,7 @@ async def lifespan(_app: FastAPI):
     init_db()
     with SessionLocal() as db:
         models = model_registry.sync_models(db)
-        active = model_registry.active_model(db)
+        active = model_registry.active_model(db, sync=False)
         log.info("model registry: %d model(s), active=%s", len(models), active.version if active else None)
     yield
 

@@ -17,7 +17,8 @@ export default defineConfig({
     headless: process.env.E2E_HEADED ? false : true,
     viewport: { width: 1366, height: 860 },
     launchOptions: {
-      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+      // No autoplay override: real Chrome autoplay rules apply, as for users.
+      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
     },
     trace: 'retain-on-failure',
   },

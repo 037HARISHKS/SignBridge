@@ -117,6 +117,12 @@ export default function CallRoom() {
   // Stop screen share when leaving.
   useEffect(() => () => stopStream(screen), [screen]);
 
+  // Tell the other side what we really send (a missing camera/mic is not "on").
+  useEffect(() => {
+    if (!media) return;
+    call.setMediaState({ audio: media.hasAudio && micOn, video: media.hasVideo && camOn, ai: aiOn });
+  }, [media, micOn, camOn, aiOn, call.setMediaState]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleMic = useCallback(() => {
     const next = !micOn;
     media?.stream.getAudioTracks().forEach((t) => (t.enabled = next));
@@ -339,6 +345,7 @@ export default function CallRoom() {
   // ------------------------------------------------------------------ render: in call
   const threshold = prefs.confidence_threshold ?? recognition.model?.recommended_threshold ?? 0.7;
   const received = call.transcript.filter((t) => t.direction === 'received').slice(-2);
+  const lastSent = [...call.transcript].reverse().find((t) => t.direction === 'sent' && t.source === 'sign');
   const fontScale = prefs.caption_font_scale;
   const ps = call.peerStats;
 
@@ -365,7 +372,18 @@ export default function CallRoom() {
       <div className="flex min-h-0 flex-1">
         <main className="relative min-w-0 flex-1 bg-black">
           {call.remoteStream && call.peer ? (
-            <VideoView stream={call.remoteStream} label={`Video from ${call.peer.name}`} className="object-contain" />
+            <>
+              <VideoView stream={call.remoteStream} label={`Video from ${call.peer.name}`} className="object-contain" />
+              {(call.peerMedia?.video === false || call.remoteStream.getVideoTracks().length === 0) && !call.peerMedia?.screen && (
+                <div className="absolute inset-0 grid place-items-center bg-slate-900 text-center text-slate-300">
+                  <div>
+                    <VideoOff className="mx-auto mb-2 h-8 w-8 text-slate-500" aria-hidden />
+                    <p className="font-medium">{call.peer.name}'s camera is {call.remoteStream.getVideoTracks().length === 0 ? 'not available' : 'off'}</p>
+                    <p className="mt-1 text-sm text-slate-500">Captions and audio still work.</p>
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <div className="grid h-full place-items-center p-6 text-center text-slate-400">
               <div>
@@ -414,6 +432,19 @@ export default function CallRoom() {
                 <span>{recognition.status === 'running' ? `${recognition.stats?.achievedFps ?? 0} fps` : recognition.status}</span>
                 <span className={recognition.handsVisible ? 'text-emerald-400' : ''}>{recognition.handsVisible ? 'hands ✓' : 'no hands'}</span>
               </div>
+            )}
+            {aiOn && camOn && recognition.lastEvent?.type === 'uncertain' && !recognition.glosses.length && (
+              <p className="px-2 pb-1 text-[11px] text-amber-400">Unknown sign — try again</p>
+            )}
+            {recognition.glosses.length > 0 && (
+              <p className="bg-brand-900/80 px-2 py-1 font-mono text-xs" aria-live="polite">
+                Signing: {recognition.glosses.map((g) => g.gloss).join(' ')}
+              </p>
+            )}
+            {lastSent && (
+              <p className="border-t border-white/10 px-2 py-1 text-xs text-slate-200" aria-live="polite">
+                <span className="text-slate-400">You said:</span> {lastSent.text}
+              </p>
             )}
             {screen && <p className="bg-brand-700 px-2 py-1 text-[10px]">You are sharing your screen</p>}
           </div>

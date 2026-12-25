@@ -133,8 +133,7 @@ def list_models(user: CurrentUser, db: DB) -> list[dict]:
 
 def _get_model(db: DB, version: str) -> ModelVersion:
     if version == "active":
-        model_registry.sync_models(db)  # cheap directory scan: picks up a model trained while running
-        m = model_registry.active_model(db)
+        m = model_registry.active_model(db)  # rescans: picks up a model trained while running
     else:
         m = db.scalars(select(ModelVersion).where(ModelVersion.version == version,
                                                   ModelVersion.available.is_(True))).first()
