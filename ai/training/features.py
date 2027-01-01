@@ -26,7 +26,7 @@ from typing import Any, Iterable, Sequence
 import numpy as np
 
 SPEC_PATH = Path(__file__).resolve().parents[2] / "shared" / "feature_spec.json"
-SPEC: dict[str, Any] = json.loads(SPEC_PATH.read_text())
+SPEC: dict[str, Any] = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 
 FEATURE_SPEC_VERSION: str = SPEC["version"]
 SEQ_LEN: int = SPEC["sequence_length"]

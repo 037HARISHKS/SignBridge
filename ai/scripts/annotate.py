@@ -64,7 +64,7 @@ def main() -> None:
         if a.notes is not None:
             sample["annotation"]["notes"] = a.notes
     sample.setdefault("annotation", {})["updated_at"] = datetime.now(timezone.utc).isoformat()
-    path.write_text(json.dumps(sample, separators=(",", ":")))
+    path.write_text(json.dumps(sample, separators=(",", ":")), encoding="utf-8")
     print(f"updated {path.name}")
 
 

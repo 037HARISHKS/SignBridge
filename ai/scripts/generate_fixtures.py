@@ -92,12 +92,12 @@ def model_fixture(out_dir: Path) -> None:
     with torch.no_grad():
         probs = torch.softmax(model(torch.from_numpy(x)), dim=-1).numpy()
     (out_dir / "io.json").write_text(json.dumps({"input_shape": list(x.shape), "input": x.reshape(-1).tolist(),
-                                                 "expected_probs": probs.tolist(), "tolerance": 1e-4}))
+                                                 "expected_probs": probs.tolist(), "tolerance": 1e-4}), encoding="utf-8")
 
 
 def main() -> None:
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    (FIXTURES / "feature_fixture.json").write_text(json.dumps(feature_fixture()))
+    (FIXTURES / "feature_fixture.json").write_text(json.dumps(feature_fixture()), encoding="utf-8")
     md = FIXTURES / "model_fixture"
     md.mkdir(exist_ok=True)
     model_fixture(md)

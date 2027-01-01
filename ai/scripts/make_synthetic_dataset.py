@@ -108,7 +108,7 @@ def generate(out_dir: Path, classes: int = 6, participants: int = 4, reps: int =
         for k in range(classes):
             for _ in range(reps):
                 s = make_sample(k, f"SYN-P{p + 1:02d}", prof, rng)
-                (out_dir / f"{s['id']}.json").write_text(json.dumps(s, separators=(",", ":")))
+                (out_dir / f"{s['id']}.json").write_text(json.dumps(s, separators=(",", ":")), encoding="utf-8")
                 n += 1
     return n
 

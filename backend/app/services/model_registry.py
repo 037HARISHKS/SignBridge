@@ -24,7 +24,7 @@ def _read_meta(folder: Path) -> dict[str, Any] | None:
     if not meta.exists() or not (folder / "model.onnx").exists():
         return None
     try:
-        return json.loads(meta.read_text())
+        return json.loads(meta.read_text(encoding="utf-8"))
     except ValueError:
         return None
 

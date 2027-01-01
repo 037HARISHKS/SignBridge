@@ -42,7 +42,7 @@ def _vocab() -> dict:
     path = get_settings().vocab_path
     if not path.exists():
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "vocabulary.json not found")
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @router.get("/vocabulary")
@@ -149,7 +149,7 @@ def model_metadata(version: str, user: CurrentUser, db: DB) -> dict:
     path = model_registry.model_file(m, "metadata.json")
     if path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "metadata.json missing")
-    return {**json.loads(path.read_text()), "is_active": m.is_active}
+    return {**json.loads(path.read_text(encoding="utf-8")), "is_active": m.is_active}
 
 
 @router.get("/models/{version}/files/{name}")

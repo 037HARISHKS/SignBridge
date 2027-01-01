@@ -174,7 +174,7 @@ def main() -> None:
                 "annotation": {"quality": "unreviewed", "notes": f"hands in {ratio:.0%} of frames"},
                 "frames": frames,
             }
-            (a.out / f"{sample['id']}.json").write_text(json.dumps(sample, separators=(",", ":")))
+            (a.out / f"{sample['id']}.json").write_text(json.dumps(sample, separators=(",", ":")), encoding="utf-8")
             written += 1
             print(f"{p.name}: {label} -> {len(frames)} frames, hands {ratio:.0%}")
     finally:

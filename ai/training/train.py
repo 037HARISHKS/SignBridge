@@ -23,9 +23,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-import torch
-from torch import nn
+try:
+    import numpy as np
+    import torch
+    from torch import nn
+except (ImportError, OSError) as exc:  # pragma: no cover - environment problem, not a code path
+    raise SystemExit(
+        f"Could not load NumPy/PyTorch: {exc}\n"
+        "- Run training with the project's Python: scripts\\train.cmd on Windows, scripts/train.sh on macOS/Linux\n"
+        "  (plain `python` is usually a different Python without the packages).\n"
+        "- On Windows, an error about a missing DLL (c10.dll, fbgemm.dll, WinError 126) means the Microsoft Visual C++\n"
+        "  Redistributable is missing: install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and try again."
+    ) from exc
 
 from ai.evaluation.metrics import classification_report, recommend_threshold, selective_metrics
 
@@ -46,7 +55,7 @@ def total_ram_gb() -> float | None:
         if platform.system() == "Darwin":
             return int(subprocess.check_output(["sysctl", "-n", "hw.memsize"]).strip()) / 1024**3
         if platform.system() == "Linux":
-            with open("/proc/meminfo") as fh:
+            with open("/proc/meminfo", encoding="utf-8") as fh:
                 for line in fh:
                     if line.startswith("MemTotal"):
                         return int(line.split()[1]) / 1024**2
@@ -284,10 +293,10 @@ def train(args: argparse.Namespace) -> Path:
     }
     evaluation["dataset"] = {**summary, "split": split.to_json()["participants"],
                              "split_sizes": {"train": len(train_s), "val": len(val_s), "test": len(test_s)}}
-    (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2))
-    (out_dir / "evaluation.json").write_text(json.dumps(evaluation, indent=2))
-    (out_dir / "history.json").write_text(json.dumps(history, indent=2))
-    (out_dir / "splits.json").write_text(json.dumps(split.to_json(), indent=2))
+    (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    (out_dir / "evaluation.json").write_text(json.dumps(evaluation, indent=2), encoding="utf-8")
+    (out_dir / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
+    (out_dir / "splits.json").write_text(json.dumps(split.to_json(), indent=2), encoding="utf-8")
     if not args.synthetic and Path(args.raw_dir).resolve() == DEFAULT_RAW_DIR.resolve():
         save_split(split, DEFAULT_SPLITS)
     print(json.dumps({"version": version, "out_dir": str(out_dir), **metrics_summary,

@@ -97,6 +97,7 @@ cd frontend  && npm run dev
 | `scripts/setup.sh` | `scripts\setup.cmd` |
 | `scripts/dev.sh` | `scripts\dev.cmd` |
 | `scripts/test.sh` | `scripts\test.cmd` |
+| `scripts/train.sh` | `scripts\train.cmd` |
 | `.venv/bin/python -m ai.training.train` | `.venv\Scripts\python -m ai.training.train` |
 | `.venv/bin/python -m ai.scripts.validate_dataset` | `.venv\Scripts\python -m ai.scripts.validate_dataset` |
 | `tests/e2e/run.sh` | Run it from Git Bash or WSL (needs `ffmpeg`); there is no Windows-native version |
@@ -112,8 +113,9 @@ the manual commands above do the same thing.
    Use the ISLRTC dictionary or a fluent signer as the reference.
 2. **Review:** Studio → *Dataset* (replay, mark bad samples).
 3. **Validate:** `.venv/bin/python -m ai.scripts.validate_dataset`
-4. **Train:** `.venv/bin/python -m ai.training.train` (CPU; writes `ai/models/<version>/`).
-   On Windows: `.venv\Scripts\python -m ai.training.train`
+4. **Train:** `scripts/train.sh` (CPU; writes `ai/models/<version>/`).
+   On Windows: `scripts\train.cmd`. Both run `python -m ai.training.train` with the
+   project's `.venv`; plain `python` is a different Python without PyTorch.
 5. **Use:** the backend picks up the newest real model automatically (Model page
    → *Make active* for admins in `ADMIN_EMAILS`). Recognition then works in the
    Studio and in calls.
@@ -161,7 +163,7 @@ signbridge/
 ├── shared/                feature_spec.json + cross-language fixtures
 ├── tests/e2e/             Playwright two-browser tests
 ├── docs/                  ARCHITECTURE, DATASETS, TESTING, RESULTS, DEPLOYMENT, REPORT
-└── scripts/               setup.sh, dev.sh, test.sh (macOS/Linux) · setup.cmd, dev.cmd, test.cmd (Windows)
+└── scripts/               setup.sh, dev.sh, test.sh (macOS/Linux) · setup.cmd, dev.cmd, test.cmd, train.cmd (Windows)
 ```
 
 ## Documentation
@@ -182,6 +184,14 @@ signbridge/
   half-installed pip. Delete it (`rmdir /s /q .venv` in Command Prompt, or
   `Remove-Item -Recurse -Force .venv` in PowerShell) and run `scripts\setup.cmd`
   again. Newer versions of the setup script do this automatically.
+- **Windows: training fails.** Run `scripts\train.cmd` (not plain `python -m …`,
+  which uses a Python without PyTorch). If the error mentions a missing DLL
+  (`c10.dll`, `fbgemm.dll`, `WinError 126`), install the
+  [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+- **Camera shows a black picture with a crossed-out camera (Windows):** the
+  laptop's camera is turned off: a privacy shutter, a camera key (often F8/F10),
+  *Settings → Privacy & security → Camera*, or another app (Zoom, Teams, the
+  Camera app) is using it. Recognition sees no hands until the real picture shows.
 - **Windows: `No .env - run scripts\setup.cmd first`:** setup stopped before
   its last step. Fix the setup error above and run it again; it creates `.env`.
 - **Camera blocked on another device:** browsers require HTTPS except on

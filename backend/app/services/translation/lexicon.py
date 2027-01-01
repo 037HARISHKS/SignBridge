@@ -61,7 +61,7 @@ def load_lexicon(path: str | None = None) -> dict[str, Entry]:
     lex: dict[str, Entry] = {g: Entry(g, e, p) for g, (e, p) in BUILTIN.items()}
     vocab_path = Path(path) if path else get_settings().vocab_path
     if vocab_path.exists():
-        vocab = json.loads(vocab_path.read_text())
+        vocab = json.loads(vocab_path.read_text(encoding="utf-8"))
         for s in vocab.get("signs", []):
             lex[s["gloss"]] = Entry(s["gloss"], s["english"], s["pos"])
     return lex

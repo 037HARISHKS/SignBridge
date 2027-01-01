@@ -34,7 +34,7 @@ class ValidationReport:
 
 
 def load_vocabulary(path: Path = DEFAULT_VOCAB) -> dict[str, Any]:
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def vocabulary_labels(vocab: dict[str, Any], include_special: bool = True) -> list[str]:
@@ -248,9 +248,9 @@ def make_split(samples: list[dict[str, Any]], seed: int = 42, test_participants:
 
 def save_split(split: Split, path: Path = DEFAULT_SPLITS) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(split.to_json(), indent=2))
+    path.write_text(json.dumps(split.to_json(), indent=2), encoding="utf-8")
 
 
 def load_split(path: Path = DEFAULT_SPLITS) -> Split:
-    d = json.loads(Path(path).read_text())
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
     return Split(d["train"], d["val"], d["test"], d["strategy"], d["participants"], d.get("warnings", []))

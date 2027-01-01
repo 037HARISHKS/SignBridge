@@ -11,7 +11,7 @@ _TMP = Path(tempfile.mkdtemp(prefix="signbridge-test-"))
 os.environ.update({
     "APP_ENV": "test",
     "JWT_SECRET": "test-secret-" + "x" * 40,
-    "DATABASE_URL": f"sqlite:///{_TMP / 'test.db'}",
+    "DATABASE_URL": f"sqlite:///{(_TMP / 'test.db').as_posix()}",  # forward slashes: also valid on Windows
     "DATASET_DIR": str(_TMP / "dataset"),
     "MODELS_DIR": str(_TMP / "models"),
     "ADMIN_EMAILS": "admin@example.com",

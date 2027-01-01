@@ -24,8 +24,8 @@ from .metrics import classification_report, selective_metrics
 
 
 def evaluate(model_dir: Path, raw_dir: Path, split_name: str = "test") -> dict:
-    meta = json.loads((model_dir / "metadata.json").read_text())
-    split = json.loads((model_dir / "splits.json").read_text())
+    meta = json.loads((model_dir / "metadata.json").read_text(encoding="utf-8"))
+    split = json.loads((model_dir / "splits.json").read_text(encoding="utf-8"))
     labels: list[str] = meta["labels"]
     ids = set(split[split_name])
     report = load_dataset(raw_dir, None)

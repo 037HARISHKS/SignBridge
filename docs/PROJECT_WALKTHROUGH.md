@@ -155,8 +155,10 @@ because it is participants' personal data.
 
 ### Step 3: Train
 ```bash
-.venv/bin/python -m ai.training.train
+scripts/train.sh      # macOS/Linux
+scripts\train.cmd     # Windows
 ```
+Both run `python -m ai.training.train` with the project's own Python (`.venv`).
 What happens inside `ai/training/train.py`:
 1. **Validate** every sample (shape, values, labels).
 2. **Turn landmarks into features.** Each frame becomes 147 numbers. Each
@@ -439,6 +441,6 @@ On Windows (Command Prompt or PowerShell):
 ```bat
 scripts\setup.cmd                          :: first time only
 scripts\dev.cmd                            :: start everything, then open http://localhost:5173
-.venv\Scripts\python -m ai.training.train  :: train a model
+scripts\train.cmd                          :: train a model
 scripts\test.cmd                           :: all unit tests
 ```

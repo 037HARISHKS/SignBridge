@@ -10,6 +10,9 @@ import { useSignRecognition, type SentenceResult } from '../hooks/useSignRecogni
 import { api, type DatasetStats, type SampleSummary, type VocabSign } from '../services/api';
 import { getLocalMedia, stopStream, type LocalMedia } from '../webrtc/media';
 
+// Shown when no model exists: the command must use the project's virtual environment, not the system Python.
+const TRAIN_COMMAND = typeof navigator !== 'undefined' && /windows/i.test(navigator.userAgent) ? 'scripts\\train.cmd' : 'scripts/train.sh';
+
 type Tab = 'live' | 'collect' | 'dataset';
 const TARGET_REPS = 5;
 
@@ -110,7 +113,8 @@ function LiveTest({ media }: { media: LocalMedia | null }) {
         {!rec.model && rec.status === 'running' && (
           <Alert tone="amber" title="No trained model yet">
             MediaPipe landmark extraction is running (see the overlay), but there is no sign model to classify them. Record samples in
-            <strong> Collect data</strong>, then run <code>python -m ai.training.train</code>.
+            <strong> Collect data</strong>, then run <code>{TRAIN_COMMAND}</code> in the project folder. The Studio and calls
+            pick up the new model automatically.
           </Alert>
         )}
         {rec.model?.synthetic && <Alert tone="red">The active model was trained on SYNTHETIC test data, not ISL. Its predictions are meaningless for real signs.</Alert>}

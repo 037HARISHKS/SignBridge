@@ -50,10 +50,10 @@ def test_bad_landmark_shape_is_rejected():
 
 def test_load_dataset_flags_duplicates_and_bad_quality(tmp_path):
     a = _sample()
-    (tmp_path / "a.json").write_text(json.dumps(a))
-    (tmp_path / "b.json").write_text(json.dumps(a))  # duplicate id
+    (tmp_path / "a.json").write_text(json.dumps(a), encoding="utf-8")
+    (tmp_path / "b.json").write_text(json.dumps(a), encoding="utf-8")  # duplicate id
     c = _sample(id="c", annotation={"quality": "bad"})
-    (tmp_path / "c.json").write_text(json.dumps(c))
+    (tmp_path / "c.json").write_text(json.dumps(c), encoding="utf-8")
     rep = load_dataset(tmp_path, None)
     assert len(rep.valid) == 1 and rep.excluded_bad_quality == 1
     assert any("duplicate" in e for e in rep.errors)
@@ -115,13 +115,13 @@ def test_end_to_end_train_export_evaluate(synthetic_dir, tmp_path):
         "--raw-dir", str(synthetic_dir), "--no-vocab", "--out-dir", str(tmp_path), "--synthetic",
         "--epochs", "12", "--aug-copies", "1", "--version", "pytest-syn", "--threads", "1"])
     out = train(args)
-    meta = json.loads((out / "metadata.json").read_text())
-    ev = json.loads((out / "evaluation.json").read_text())
+    meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+    ev = json.loads((out / "evaluation.json").read_text(encoding="utf-8"))
     assert meta["synthetic"] is True and meta["feature_dim"] == 147 and meta["sequence_length"] == 30
     assert meta["labels"] == ["SYN_00", "SYN_01", "SYN_02", "SYN_03"]
     assert meta["onnx_parity_max_abs_diff"] < 1e-4
     assert 0.5 <= meta["recommended_threshold"] <= 0.95
-    assert ev["test"]["num_samples"] == len(json.loads((out / "splits.json").read_text())["test"])
+    assert ev["test"]["num_samples"] == len(json.loads((out / "splits.json").read_text(encoding="utf-8"))["test"])
     # Re-evaluating the exported ONNX artifact reproduces the PyTorch test accuracy.
     rep = evaluate(out, synthetic_dir, "test")
     assert rep["accuracy"] == pytest.approx(ev["test"]["accuracy"], abs=1e-9)

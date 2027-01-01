@@ -104,7 +104,7 @@ def test_sequence_shape_and_dtype():
 def test_shared_fixture_is_up_to_date():
     """If this fails, features.py changed: regenerate fixtures (python -m ai.scripts.generate_fixtures)
     and bump feature_spec.json 'version' -- the browser and existing models depend on these numbers."""
-    fx = json.loads((ROOT / "shared" / "fixtures" / "feature_fixture.json").read_text())
+    fx = json.loads((ROOT / "shared" / "fixtures" / "feature_fixture.json").read_text(encoding="utf-8"))
     assert fx["feature_spec"] == F.FEATURE_SPEC_VERSION
     for case in fx["frames"]:
         np.testing.assert_allclose(F.frame_features(case["frame"], case["aspect"]), case["expected"], atol=1e-9,
