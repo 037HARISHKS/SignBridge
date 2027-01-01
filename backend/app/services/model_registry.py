@@ -1,14 +1,16 @@
 """Model registry: syncs exported models in MODELS_DIR into the model_versions table.
 
 A model folder is valid if it contains metadata.json and model.onnx (written by
-``python -m ai.training.train``). Synthetic (pipeline-test) models are never
-activated automatically.
+``python -m ai.training.train``). The newest real model found since the last
+scan becomes active, so a retrained model is used at once; a model chosen on the
+Model page stays active until the next one is trained. Synthetic
+(pipeline-test) models are never activated automatically.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +31,19 @@ def _read_meta(folder: Path) -> dict[str, Any] | None:
         return None
 
 
+def _age_key(m: ModelVersion) -> tuple[datetime, str]:
+    """Training time (from metadata.json), falling back to registration time; version breaks ties."""
+    t = m.created_at or m.registered_at or datetime.min
+    if t.tzinfo is not None:
+        t = t.replace(tzinfo=None) - (t.utcoffset() or timedelta(0))
+    return t, m.version
+
+
+def _set_active(models: list[ModelVersion], target: ModelVersion) -> None:
+    for m in models:
+        m.is_active = m is target
+
+
 def sync_models(db: Session) -> list[ModelVersion]:
     root = get_settings().models_dir
     found: dict[str, tuple[Path, dict[str, Any]]] = {}
@@ -39,11 +54,13 @@ def sync_models(db: Session) -> list[ModelVersion]:
                 found[meta["version"]] = (folder, meta)
 
     existing = {m.version: m for m in db.scalars(select(ModelVersion))}
+    new_models: list[ModelVersion] = []
     for version, (folder, meta) in found.items():
         m = existing.get(version)
         if m is None:
             m = ModelVersion(version=version)
             db.add(m)
+            new_models.append(m)
         m.path = str(folder)
         m.num_classes = len(meta.get("labels", []))
         m.labels = meta.get("labels", [])
@@ -59,10 +76,18 @@ def sync_models(db: Session) -> list[ModelVersion]:
     db.flush()
 
     models = list(db.scalars(select(ModelVersion).where(ModelVersion.available.is_(True))))
-    if not any(m.is_active for m in models):
-        real = sorted((m for m in models if not m.synthetic), key=lambda m: m.created_at or m.registered_at)
+    active = next((m for m in models if m.is_active), None)
+    newest_first = lambda ms: sorted(ms, key=_age_key, reverse=True)  # noqa: E731
+    fresh = newest_first(m for m in new_models if not m.synthetic)
+    if fresh and (active is None or _age_key(fresh[0]) > _age_key(active)):
+        # A model trained since the last scan goes live, so training a new sign
+        # takes effect without visiting the Model page. Choosing an older model
+        # there sticks until the next training run.
+        _set_active(models, fresh[0])
+    elif active is None:
+        real = newest_first(m for m in models if not m.synthetic)
         if real:
-            real[-1].is_active = True
+            _set_active(models, real[0])
     db.commit()
     return models
 

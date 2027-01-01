@@ -81,12 +81,13 @@ def test_vocabulary_endpoint(client, user):
     assert all("samples" in s and "in_active_model" in s for s in v["signs"])
 
 
-def _install_model(tmp_root: Path, version: str, synthetic: bool) -> None:
+def _install_model(tmp_root: Path, version: str, synthetic: bool, created_at: str = "2026-01-01T00:00:00+00:00",
+                   labels: list[str] | None = None) -> None:
     folder = tmp_root / "models" / version
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "shared/fixtures/model_fixture/model.onnx", folder / "model.onnx")
-    meta = {"version": version, "created_at": "2026-01-01T00:00:00+00:00", "synthetic": synthetic,
-            "labels": ["A", "B", "C", "D", "E"], "metrics_summary": {"test_accuracy": 0.5},
+    meta = {"version": version, "created_at": created_at, "synthetic": synthetic,
+            "labels": labels or ["A", "B", "C", "D", "E"], "metrics_summary": {"test_accuracy": 0.5},
             "input_name": "landmarks", "output_name": "probs", "sequence_length": 30, "feature_dim": 147}
     (folder / "metadata.json").write_text(json.dumps(meta))
     (folder / "evaluation.json").write_text(json.dumps({"labels": meta["labels"]}))
@@ -124,3 +125,35 @@ def test_model_registry(client, user, tmp_root):
     shutil.rmtree(tmp_root / "models")
     client.post("/api/models/rescan", headers=h)
     assert client.get("/api/models/active/metadata", headers=h).status_code == 404
+
+
+def test_retrained_model_becomes_active(client, user, tmp_root):
+    """Regression: training a new sign made a second model, but the first stayed active."""
+    h, _ = user
+    shutil.rmtree(tmp_root / "models", ignore_errors=True)
+    active = lambda: client.get("/api/models/active/metadata", headers=h).json()["version"]  # noqa: E731
+
+    _install_model(tmp_root, "isl-gru-1", False, "2027-01-01T13:08:20+00:00", ["HELLO", "I"])
+    assert active() == "isl-gru-1"
+    _install_model(tmp_root, "isl-gru-2", False, "2027-01-01T14:00:00+00:00", ["HELLO", "I", "THANK-YOU"])
+    assert active() == "isl-gru-2"  # picked up without visiting the Model page
+    assert client.get("/api/health").json()["active_model"] == "isl-gru-2"
+
+    # a manual choice of an older model sticks across rescans...
+    r = client.post("/api/auth/login", json={"email": "admin@example.com", "password": "secret123"})
+    if r.status_code != 200:  # this test may run on its own, before test_model_registry created the admin
+        admin_h, _ = register(client, email="admin@example.com")
+    else:
+        admin_h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert client.post("/api/models/isl-gru-1/activate", headers=admin_h).status_code == 200
+    client.post("/api/models/rescan", headers=h)
+    assert active() == "isl-gru-1"
+    # ...until the next training run
+    _install_model(tmp_root, "isl-gru-3", False, "2027-01-01T15:00:00+00:00")
+    assert active() == "isl-gru-3"
+    # an older model copied in later, or a synthetic one, does not take over
+    _install_model(tmp_root, "isl-gru-0", False, "2026-06-01T00:00:00+00:00")
+    _install_model(tmp_root, "syn-new", True, "2027-02-01T00:00:00+00:00")
+    assert active() == "isl-gru-3"
+    shutil.rmtree(tmp_root / "models")
+    client.post("/api/models/rescan", headers=h)
