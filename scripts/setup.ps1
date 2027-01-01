@@ -40,9 +40,24 @@ Write-Host "==> Python: $(& $py @pyArgs --version)"
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js 20.12+ is required. Install it from nodejs.org.' }
 
 # --- Python virtual environment + packages -------------------------------------
-if (-not (Test-Path .venv)) { Invoke-Checked $py ($pyArgs + @('-m', 'venv', '.venv')) }
 $venvPy = Join-Path (Get-Location) '.venv\Scripts\python.exe'
-Invoke-Checked $venvPy @('-m', 'pip', 'install', '-q', '--upgrade', 'pip')
+function Test-VenvPip {
+    if (-not (Test-Path $venvPy)) { return $false }
+    try {
+        & $venvPy -m pip --version 2>$null | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } catch { return $false }
+}
+# A .venv whose pip is broken (for example, an interrupted pip upgrade leaves a
+# "~ip" folder and pip fails with "cannot import name ...") is rebuilt from scratch.
+if ((Test-Path .venv) -and -not (Test-VenvPip)) {
+    Write-Host '==> .venv is broken (pip does not start); recreating it'
+    Remove-Item -Recurse -Force .venv
+}
+if (-not (Test-Path .venv)) { Invoke-Checked $py ($pyArgs + @('-m', 'venv', '.venv')) }
+if (-not (Test-VenvPip)) { throw 'pip does not work in the new .venv. Reinstall Python from python.org, then run scripts\setup.cmd again.' }
+# pip is NOT upgraded here: on Windows a pip that upgrades itself can be left
+# half-installed, which is what breaks a .venv. The bundled pip is new enough.
 Invoke-Checked $venvPy @('-m', 'pip', 'install', '-q', '-r', 'backend\requirements-dev.txt')
 # CPU-only PyTorch wheel (no CUDA download). On Windows this is also PyPI's default.
 Invoke-Checked $venvPy @('-m', 'pip', 'install', '-q', 'torch', '--index-url', 'https://download.pytorch.org/whl/cpu')

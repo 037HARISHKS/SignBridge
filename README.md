@@ -177,6 +177,13 @@ signbridge/
 
 ## Troubleshooting
 
+- **Windows: `ImportError: cannot import name ... from 'pip._internal...'` or
+  `Ignoring invalid distribution ~ip` during setup:** the `.venv` has a
+  half-installed pip. Delete it (`rmdir /s /q .venv` in Command Prompt, or
+  `Remove-Item -Recurse -Force .venv` in PowerShell) and run `scripts\setup.cmd`
+  again. Newer versions of the setup script do this automatically.
+- **Windows: `No .env - run scripts\setup.cmd first`:** setup stopped before
+  its last step. Fix the setup error above and run it again; it creates `.env`.
 - **Camera blocked on another device:** browsers require HTTPS except on
   localhost. See *Manual test B* in `docs/TESTING.md`.
 - **Calls connect on the same Wi-Fi but not across networks:** configure TURN
