@@ -23,7 +23,7 @@ const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://1
   .filter(Boolean);
 
 if (!process.env.JWT_SECRET) {
-  console.error('[signal] JWT_SECRET is not set. Run scripts/setup.sh to create .env (shared with the backend).');
+  console.error('[signal] JWT_SECRET is not set. Run scripts/setup.sh (scripts\\setup.cmd on Windows) to create .env (shared with the backend).');
   process.exit(1);
 }
 

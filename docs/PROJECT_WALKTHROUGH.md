@@ -323,7 +323,7 @@ signbridge/
 │   └── models/           trained models (git-ignored)
 ├── shared/            feature_spec.json + test fixtures used by BOTH Python and TypeScript
 ├── tests/e2e/         Playwright tests: two real browsers make a call
-├── scripts/           setup.sh, dev.sh (start everything), test.sh (run all tests)
+├── scripts/           setup/dev/test: .sh for macOS/Linux, .cmd for Windows
 └── docs/              this guide + architecture, datasets, testing, results, deployment, report
 ```
 
@@ -433,4 +433,12 @@ scripts/dev.sh          # starts frontend :5173, backend :8000, signaling :4000
 .venv/bin/python -m ai.training.train   # train a model from recorded samples
 scripts/test.sh                          # all unit tests
 tests/e2e/run.sh                         # two-browser end-to-end tests
+```
+
+On Windows (Command Prompt or PowerShell):
+```bat
+scripts\setup.cmd                          :: first time only
+scripts\dev.cmd                            :: start everything, then open http://localhost:5173
+.venv\Scripts\python -m ai.training.train  :: train a model
+scripts\test.cmd                           :: all unit tests
 ```

@@ -69,6 +69,41 @@ cd signaling && npm start
 cd frontend  && npm run dev
 ```
 
+### Windows
+
+Use **Command Prompt or PowerShell** in the project folder. The `.cmd` files
+run the matching PowerShell scripts without changing the execution policy.
+
+```bat
+cd signbridge
+scripts\setup.cmd    :: first time only: venv, Python + npm packages, MediaPipe models, .env
+scripts\dev.cmd      :: backend :8000, signaling :4000, frontend :5173 (Ctrl+C stops all)
+scripts\test.cmd     :: all unit test suites + typecheck
+```
+
+Then open **http://localhost:5173**. Install [Python 3.11+](https://www.python.org/downloads/)
+(tick *Add python.exe to PATH*) and [Node.js 20.12+](https://nodejs.org/) first.
+
+Or start each service yourself, in three terminals:
+
+```bat
+cd backend   && ..\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+cd signaling && npm start
+cd frontend  && npm run dev
+```
+
+| macOS / Linux | Windows |
+|---|---|
+| `scripts/setup.sh` | `scripts\setup.cmd` |
+| `scripts/dev.sh` | `scripts\dev.cmd` |
+| `scripts/test.sh` | `scripts\test.cmd` |
+| `.venv/bin/python -m ai.training.train` | `.venv\Scripts\python -m ai.training.train` |
+| `.venv/bin/python -m ai.scripts.validate_dataset` | `.venv\Scripts\python -m ai.scripts.validate_dataset` |
+| `tests/e2e/run.sh` | Run it from Git Bash or WSL (needs `ffmpeg`); there is no Windows-native version |
+
+The Windows scripts have not yet been run on a Windows machine. If one fails,
+the manual commands above do the same thing.
+
 ## Train the recogniser on real ISL data
 
 1. **Collect:** Recognition Studio → *Collect data*. Enter a pseudonymous
@@ -77,7 +112,8 @@ cd frontend  && npm run dev
    Use the ISLRTC dictionary or a fluent signer as the reference.
 2. **Review:** Studio → *Dataset* (replay, mark bad samples).
 3. **Validate:** `.venv/bin/python -m ai.scripts.validate_dataset`
-4. **Train:** `.venv/bin/python -m ai.training.train` (CPU; writes `ai/models/<version>/`)
+4. **Train:** `.venv/bin/python -m ai.training.train` (CPU; writes `ai/models/<version>/`).
+   On Windows: `.venv\Scripts\python -m ai.training.train`
 5. **Use:** the backend picks up the newest real model automatically (Model page
    → *Make active* for admins in `ADMIN_EMAILS`). Recognition then works in the
    Studio and in calls.
@@ -91,7 +127,7 @@ dataset investigation, licences, the consent workflow and split rules.
 ## Tests
 
 ```bash
-scripts/test.sh                 # 88 Python + 6 signaling + 25 frontend unit tests + typecheck
+scripts/test.sh                 # 88 Python + 6 signaling + 27 frontend unit tests + typecheck
 tests/e2e/run.sh                # 5 end-to-end tests: two real Chrome sessions, real WebRTC, real hand landmarks
 ```
 
@@ -125,7 +161,7 @@ signbridge/
 ├── shared/                feature_spec.json + cross-language fixtures
 ├── tests/e2e/             Playwright two-browser tests
 ├── docs/                  ARCHITECTURE, DATASETS, TESTING, RESULTS, DEPLOYMENT, REPORT
-└── scripts/               setup.sh, dev.sh, test.sh
+└── scripts/               setup.sh, dev.sh, test.sh (macOS/Linux) · setup.cmd, dev.cmd, test.cmd (Windows)
 ```
 
 ## Documentation

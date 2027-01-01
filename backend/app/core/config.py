@@ -89,7 +89,7 @@ def get_settings() -> Settings:
         # Development fallback: random per process. The signaling server cannot
         # verify room tokens without the same secret, so warn loudly.
         s.jwt_secret = secrets.token_urlsafe(48)
-        log.warning("JWT_SECRET is not set: using a random secret. Run scripts/setup.sh (creates .env) "
+        log.warning("JWT_SECRET is not set: using a random secret. Run scripts/setup.sh or scripts\\setup.cmd on Windows (creates .env) "
                     "so the backend and the signaling server share one secret.")
     elif s.is_production and len(s.jwt_secret) < 32:
         raise RuntimeError("JWT_SECRET must be at least 32 characters in production")
