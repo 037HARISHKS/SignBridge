@@ -10,7 +10,7 @@ import { Recognizer, type RecognizerStats } from '../ai/recognizer';
 import type { ModelMetadata, RankedLabel, RawFrame } from '../ai/types';
 import { drawLandmarks } from '../components/LandmarkCanvas';
 import { usePreferences } from '../contexts/PreferencesContext';
-import { api, type TranslateResult } from '../services/api';
+import { ApiError, api, type TranslateResult } from '../services/api';
 import { newCaptionId } from '../webrtc/captionProtocol';
 
 export interface SentenceResult {
@@ -44,6 +44,9 @@ interface Options {
   fpsOverride?: number;
 }
 
+/** How often a running recogniser checks whether a newer model is active. */
+export const MODEL_POLL_MS = 10_000;
+
 export type RecognitionStatus = 'off' | 'loading' | 'running' | 'error';
 
 export function useSignRecognition(opts: Options) {
@@ -57,6 +60,8 @@ export function useSignRecognition(opts: Options) {
   const [lastEvent, setLastEvent] = useState<DecoderEvent | null>(null);
   const [glosses, setGlosses] = useState<GlossItem[]>([]);
   const [handsVisible, setHandsVisible] = useState(false);
+  // Bumped when the server's active model changes, to restart the pipeline with it.
+  const [modelEpoch, setModelEpoch] = useState(0);
 
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -201,9 +206,33 @@ export function useSignRecognition(opts: Options) {
       setTop([]);
       setLastEvent(null);
     };
-    // Restart only when switching on/off or changing the landmark models.
+    // Restart only when switching on/off, changing the landmark models, or when a new sign model goes live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opts.enabled, prefs.delegate, prefs.use_pose]);
+  }, [opts.enabled, prefs.delegate, prefs.use_pose, modelEpoch]);
+
+  // A model trained while this page is open (e.g. after adding a sign) is picked up
+  // without a reload: check the active version every MODEL_POLL_MS and restart if it changed.
+  const loadedVersion = model?.version ?? null;
+  useEffect(() => {
+    // a model that failed to load (e.g. feature-spec mismatch) would otherwise be retried every poll
+    if (!opts.enabled || status !== 'running' || modelError) return;
+    let stopped = false;
+    const check = async () => {
+      let version: string | null;
+      try {
+        version = (await api.get<ModelMetadata>('/api/models/active/metadata')).version;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 404)) return; // offline etc.: keep the current model
+        version = null;
+      }
+      if (!stopped && version !== loadedVersion) setModelEpoch((n) => n + 1);
+    };
+    const id = window.setInterval(() => void check(), MODEL_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
+  }, [opts.enabled, status, loadedVersion, modelError]);
 
   // Live-tunable settings.
   useEffect(() => {

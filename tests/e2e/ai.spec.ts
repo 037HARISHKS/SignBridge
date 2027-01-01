@@ -80,6 +80,10 @@ test('a trained model runs in the browser worker (synthetic test model)', async 
   const act = await request.post(`/api/models/${version}/activate`, { headers: auth });
   expect(act.ok(), await act.text()).toBeTruthy();
 
+  // The open Studio switches to the new model by itself (periodic check, no reload or restart).
+  await expect(page.getByText(/SYNTHETIC test data/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('No trained model yet')).toBeHidden();
+
   // In-app navigation only (no reload): the new model must be picked up.
   await page.getByRole('link', { name: 'Model performance' }).click();
   await expect(page.getByText('Synthetic test model')).toBeVisible();
