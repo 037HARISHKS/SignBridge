@@ -39,7 +39,7 @@ except (ImportError, OSError) as exc:  # pragma: no cover - environment problem,
 from ai.evaluation.metrics import classification_report, recommend_threshold, selective_metrics
 
 from .augment import augment_sample
-from .dataset import (BACKGROUND_LABEL, DEFAULT_RAW_DIR, DEFAULT_SPLITS, DEFAULT_VOCAB, load_dataset,
+from .dataset import (BACKGROUND_LABEL, DEFAULT_EXTERNAL_DIR, DEFAULT_RAW_DIR, DEFAULT_SPLITS, DEFAULT_VOCAB, load_dataset,
                       load_vocabulary, make_split, save_split, summarize, vocabulary_labels)
 from .export import INPUT_NAME, OUTPUT_NAME, OPSET, benchmark_cpu, export_onnx, verify_parity
 from .features import FEATURE_DIM, FEATURE_SPEC_VERSION, SEQ_LEN, SPEC, sample_features
@@ -47,6 +47,7 @@ from .model import ModelConfig, SignGRU, count_parameters
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODELS_DIR = ROOT / "ai" / "models"
+PRETRAINED_DIR = ROOT / "ai" / "pretrained"
 THRESHOLDS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
 
 
@@ -102,6 +103,20 @@ def predict_probs(model: SignGRU, x: np.ndarray, batch: int = 256) -> np.ndarray
     return np.concatenate(out) if out else np.zeros((0, model.cfg.num_classes), np.float32)
 
 
+def external_datasets(root: Path = DEFAULT_EXTERNAL_DIR) -> list[Path]:
+    """Public datasets already converted to landmarks (ai/dataset/external/<name>/)."""
+    return sorted(p for p in root.iterdir() if p.is_dir()) if root.exists() else []
+
+
+def data_folders(args: argparse.Namespace) -> list[Path]:
+    if args.pretrained:  # built-in starter model: public data only, never anyone's own recordings
+        return external_datasets()
+    dirs = list(args.raw_dir or [DEFAULT_RAW_DIR])
+    if not args.no_external and not args.synthetic:
+        dirs += external_datasets()
+    return dirs
+
+
 def train(args: argparse.Namespace) -> Path:
     t_start = time.time()
     hw = hardware_profile()
@@ -114,7 +129,12 @@ def train(args: argparse.Namespace) -> Path:
     rng = random.Random(args.seed)
     print(f"[hardware] {hw}  -> threads={threads} batch_size={batch_size}")
 
-    report = load_dataset(args.raw_dir, None if args.no_vocab else args.vocab, include_bad=False)
+    data_dirs = data_folders(args)
+    if not data_dirs:
+        raise SystemExit("no public datasets in ai/dataset/external yet: import one first, e.g. "
+                         "python -m ai.scripts.import_isl_emergency --zips <folder with the downloaded zips>")
+    print(f"[dataset] reading {', '.join(str(d) for d in data_dirs)}")
+    report = load_dataset(data_dirs, None if args.no_vocab else args.vocab, include_bad=False)
     for e in report.errors:
         print(f"[dataset:error] {e}")
     for w in report.warnings[:20]:
@@ -240,7 +260,9 @@ def train(args: argparse.Namespace) -> Path:
     # ---------------- export ----------------
     version = args.version or ("isl-gru-" + datetime.now().strftime("%Y%m%d-%H%M%S")
                                + ("-synthetic" if args.synthetic else ""))
-    out_dir = Path(args.out_dir) / version
+    if args.pretrained:
+        version = args.version or ("isl-starter-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out_dir = Path(PRETRAINED_DIR if args.pretrained else args.out_dir) / version
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
@@ -265,6 +287,9 @@ def train(args: argparse.Namespace) -> Path:
         "version": version,
         "created_at": created,
         "synthetic": bool(args.synthetic),
+        "pretrained": bool(args.pretrained),
+        "datasets": [d.name for d in data_dirs if d.parent == DEFAULT_EXTERNAL_DIR]
+                    + (["own recordings"] if any(d == DEFAULT_RAW_DIR for d in data_dirs) else []),
         "framework": "pytorch-gru",
         "feature_spec": FEATURE_SPEC_VERSION,
         "sequence_length": SEQ_LEN,
@@ -297,7 +322,7 @@ def train(args: argparse.Namespace) -> Path:
     (out_dir / "evaluation.json").write_text(json.dumps(evaluation, indent=2), encoding="utf-8")
     (out_dir / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
     (out_dir / "splits.json").write_text(json.dumps(split.to_json(), indent=2), encoding="utf-8")
-    if not args.synthetic and Path(args.raw_dir).resolve() == DEFAULT_RAW_DIR.resolve():
+    if not args.synthetic and not args.pretrained and args.raw_dir is None:
         save_split(split, DEFAULT_SPLITS)
     print(json.dumps({"version": version, "out_dir": str(out_dir), **metrics_summary,
                       "recommended_threshold": recommended}, indent=2))
@@ -306,7 +331,12 @@ def train(args: argparse.Namespace) -> Path:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
+    ap.add_argument("--raw-dir", type=Path, action="append", default=None,
+                    help="sample folder (repeatable); default ai/dataset/raw")
+    ap.add_argument("--no-external", action="store_true",
+                    help="do not add the public datasets in ai/dataset/external (added by default)")
+    ap.add_argument("--pretrained", action="store_true",
+                    help="build the built-in starter model from ai/dataset/external only, into ai/pretrained")
     ap.add_argument("--vocab", type=Path, default=DEFAULT_VOCAB)
     ap.add_argument("--no-vocab", action="store_true", help="use whatever labels the data contains")
     ap.add_argument("--out-dir", type=Path, default=DEFAULT_MODELS_DIR)

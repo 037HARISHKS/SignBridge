@@ -120,7 +120,8 @@ def dataset_stats(user: CurrentUser) -> dict:
 
 def _model_dict(m: ModelVersion) -> dict:
     return {"version": m.version, "created_at": m.created_at, "num_classes": m.num_classes, "labels": m.labels,
-            "metrics": m.metrics, "synthetic": m.synthetic, "is_active": m.is_active}
+            "metrics": m.metrics, "synthetic": m.synthetic, "is_active": m.is_active,
+            "pretrained": model_registry.is_pretrained(m)}
 
 
 @router.get("/models")
@@ -149,7 +150,8 @@ def model_metadata(version: str, user: CurrentUser, db: DB) -> dict:
     path = model_registry.model_file(m, "metadata.json")
     if path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "metadata.json missing")
-    return {**json.loads(path.read_text(encoding="utf-8")), "is_active": m.is_active}
+    return {**json.loads(path.read_text(encoding="utf-8")), "is_active": m.is_active,
+            "pretrained": model_registry.is_pretrained(m)}
 
 
 @router.get("/models/{version}/files/{name}")

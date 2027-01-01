@@ -14,6 +14,7 @@ os.environ.update({
     "DATABASE_URL": f"sqlite:///{(_TMP / 'test.db').as_posix()}",  # forward slashes: also valid on Windows
     "DATASET_DIR": str(_TMP / "dataset"),
     "MODELS_DIR": str(_TMP / "models"),
+    "PRETRAINED_DIR": str(_TMP / "pretrained"),  # not the repository's built-in models
     "ADMIN_EMAILS": "admin@example.com",
     "OLLAMA_URL": "",
     "TURN_URLS": "",

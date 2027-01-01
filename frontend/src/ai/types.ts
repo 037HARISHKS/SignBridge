@@ -13,6 +13,8 @@ export interface ModelMetadata {
   version: string;
   created_at: string;
   synthetic: boolean;
+  /** built-in starter model shipped in the repository (ai/pretrained), not trained on this machine */
+  pretrained?: boolean;
   feature_spec: string;
   sequence_length: number;
   feature_dim: number;

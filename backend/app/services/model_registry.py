@@ -1,10 +1,22 @@
-"""Model registry: syncs exported models in MODELS_DIR into the model_versions table.
+"""Model registry: syncs exported models into the model_versions table.
 
-A model folder is valid if it contains metadata.json and model.onnx (written by
-``python -m ai.training.train``). The newest real model found since the last
-scan becomes active, so a retrained model is used at once; a model chosen on the
-Model page stays active until the next one is trained. Synthetic
-(pipeline-test) models are never activated automatically.
+Two folders are scanned:
+
+* MODELS_DIR (``ai/models``, git-ignored): models trained on this machine with
+  ``python -m ai.training.train``.
+* PRETRAINED_DIR (``ai/pretrained``, in the repository): built-in starter
+  models trained on public datasets, so a fresh install recognises some signs
+  before anyone records data.
+
+A folder is a model if it contains metadata.json and model.onnx. Which model is
+active:
+
+* A locally trained model found since the last scan becomes active, so a
+  retrained model is used at once. A model chosen on the Model page stays
+  active until the next one is trained.
+* A built-in model is used only while no locally trained model exists; it never
+  replaces one.
+* Synthetic (pipeline-test) models are never activated automatically.
 """
 
 from __future__ import annotations
@@ -44,10 +56,21 @@ def _set_active(models: list[ModelVersion], target: ModelVersion) -> None:
         m.is_active = m is target
 
 
+def _model_roots() -> list[Path]:
+    s = get_settings()
+    return [s.models_dir, s.pretrained_dir]
+
+
+def is_pretrained(m: ModelVersion) -> bool:
+    root = get_settings().pretrained_dir.resolve()
+    return root in Path(m.path).resolve().parents
+
+
 def sync_models(db: Session) -> list[ModelVersion]:
-    root = get_settings().models_dir
     found: dict[str, tuple[Path, dict[str, Any]]] = {}
-    if root.exists():
+    for root in reversed(_model_roots()):  # a local model with the same version wins over a built-in one
+        if not root.exists():
+            continue
         for folder in sorted(p for p in root.iterdir() if p.is_dir()):
             meta = _read_meta(folder)
             if meta and meta.get("version"):
@@ -78,16 +101,22 @@ def sync_models(db: Session) -> list[ModelVersion]:
     models = list(db.scalars(select(ModelVersion).where(ModelVersion.available.is_(True))))
     active = next((m for m in models if m.is_active), None)
     newest_first = lambda ms: sorted(ms, key=_age_key, reverse=True)  # noqa: E731
-    fresh = newest_first(m for m in new_models if not m.synthetic)
-    if fresh and (active is None or _age_key(fresh[0]) > _age_key(active)):
+    real = [m for m in models if not m.synthetic]
+    local = [m for m in real if not is_pretrained(m)]
+    fresh_local = newest_first(m for m in new_models if m in local)
+    if fresh_local and (active is None or is_pretrained(active) or _age_key(fresh_local[0]) > _age_key(active)):
         # A model trained since the last scan goes live, so training a new sign
         # takes effect without visiting the Model page. Choosing an older model
         # there sticks until the next training run.
-        _set_active(models, fresh[0])
-    elif active is None:
-        real = newest_first(m for m in models if not m.synthetic)
-        if real:
-            _set_active(models, real[0])
+        _set_active(models, fresh_local[0])
+    elif active is None and real:
+        # nothing active: the newest local model, else the newest built-in one
+        _set_active(models, newest_first(local)[0] if local else newest_first(real)[0])
+    elif active is not None and is_pretrained(active) and not active.synthetic:
+        # a newer built-in model (e.g. after `git pull`) replaces an older built-in one, never a local one
+        fresh_builtin = newest_first(m for m in new_models if m in real and is_pretrained(m))
+        if fresh_builtin and _age_key(fresh_builtin[0]) > _age_key(active):
+            _set_active(models, fresh_builtin[0])
     db.commit()
     return models
 
@@ -115,8 +144,7 @@ def activate(db: Session, version: str) -> ModelVersion | None:
 def model_file(m: ModelVersion, name: str) -> Path | None:
     if name not in {"model.onnx", "metadata.json", "evaluation.json", "history.json"}:
         return None
-    root = get_settings().models_dir.resolve()
     path = (Path(m.path) / name).resolve()
-    if root not in path.parents or not path.exists():
+    if not any(root.resolve() in path.parents for root in _model_roots()) or not path.exists():
         return None
     return path

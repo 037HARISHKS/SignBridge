@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     dataset_dir: Path = ROOT_DIR / "ai" / "dataset" / "raw"
     vocab_path: Path = ROOT_DIR / "ai" / "dataset" / "annotations" / "vocabulary.json"
     models_dir: Path = ROOT_DIR / "ai" / "models"
+    # Built-in starter models shipped in the repository (used when no model has been trained locally).
+    pretrained_dir: Path = ROOT_DIR / "ai" / "pretrained"
 
     # Public URL browsers use for Socket.io. Empty = same origin (Vite dev proxy / reverse proxy).
     signaling_public_url: str = ""
@@ -56,7 +58,7 @@ class Settings(BaseSettings):
     auth_rate_limit: str = "10/60"     # requests / seconds per client IP
     upload_rate_limit: str = "120/60"
 
-    @field_validator("dataset_dir", "vocab_path", "models_dir", mode="before")
+    @field_validator("dataset_dir", "vocab_path", "models_dir", "pretrained_dir", mode="before")
     @classmethod
     def _resolve(cls, v: str | Path) -> Path:
         p = Path(v)

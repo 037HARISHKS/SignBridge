@@ -43,10 +43,11 @@ VERB_FORMS: dict[str, tuple[str, str, str]] = {
     "eat": ("eats", "ate", "eating"), "drink": ("drinks", "drank", "drinking"), "need": ("needs", "needed", "needing"),
     "like": ("likes", "liked", "liking"), "know": ("knows", "knew", "knowing"), "see": ("sees", "saw", "seeing"),
     "wait": ("waits", "waited", "waiting"), "call": ("calls", "called", "calling"), "work": ("works", "worked", "working"),
+    "lose": ("loses", "lost", "losing"),
 }
 
 # Nouns used without an article ("I want water", "go home").
-MASS_OR_BARE = {"water", "food", "help", "home", "work", "time", "school", "office"}
+MASS_OR_BARE = {"water", "food", "help", "home", "work", "time", "school", "office", "pain"}
 # Nouns that take a possessive when preceded by a pronoun ("YOU NAME" -> "your name").
 POSSESSABLE = {"name", "home", "friend", "work", "family", "mother", "father", "doctor", "office", "school"}
 # Destinations after go/come: "go home", "go to work".

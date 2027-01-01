@@ -77,13 +77,13 @@ def test_sample_validation(client, user):
 def test_vocabulary_endpoint(client, user):
     v = client.get("/api/vocabulary", headers=user[0]).json()
     glosses = [s["gloss"] for s in v["signs"]]
-    assert len([g for g in glosses if not g.startswith("_")]) == 30 and "_background" in glosses
+    assert len([g for g in glosses if not g.startswith("_")]) == 36 and "_background" in glosses
     assert all("samples" in s and "in_active_model" in s for s in v["signs"])
 
 
 def _install_model(tmp_root: Path, version: str, synthetic: bool, created_at: str = "2026-01-01T00:00:00+00:00",
-                   labels: list[str] | None = None) -> None:
-    folder = tmp_root / "models" / version
+                   labels: list[str] | None = None, where: str = "models") -> None:
+    folder = tmp_root / where / version
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "shared/fixtures/model_fixture/model.onnx", folder / "model.onnx")
     meta = {"version": version, "created_at": created_at, "synthetic": synthetic,
@@ -156,4 +156,32 @@ def test_retrained_model_becomes_active(client, user, tmp_root):
     _install_model(tmp_root, "syn-new", True, "2027-02-01T00:00:00+00:00")
     assert active() == "isl-gru-3"
     shutil.rmtree(tmp_root / "models")
+    client.post("/api/models/rescan", headers=h)
+
+
+def test_builtin_model_used_until_a_local_one_exists(client, user, tmp_root):
+    h, _ = user
+    for d in ("models", "pretrained"):
+        shutil.rmtree(tmp_root / d, ignore_errors=True)
+    client.post("/api/models/rescan", headers=h)
+    meta = lambda: client.get("/api/models/active/metadata", headers=h).json()  # noqa: E731
+
+    # fresh install: only the built-in model exists -> it is used
+    _install_model(tmp_root, "starter-1", False, "2027-01-01T10:00:00+00:00", ["DOCTOR", "HELP"], where="pretrained")
+    assert meta()["version"] == "starter-1" and meta()["pretrained"] is True
+    assert client.get("/api/models/starter-1/files/model.onnx", headers=h).status_code == 200
+
+    # training locally replaces it, even if the local model is older than the built-in one
+    _install_model(tmp_root, "local-1", False, "2026-12-01T10:00:00+00:00", ["HELLO"])
+    assert meta()["version"] == "local-1" and meta()["pretrained"] is False
+
+    # a newer built-in model (git pull) never replaces a local model
+    _install_model(tmp_root, "starter-2", False, "2027-02-01T10:00:00+00:00", where="pretrained")
+    assert meta()["version"] == "local-1"
+
+    # deleting the local models falls back to the newest built-in model
+    shutil.rmtree(tmp_root / "models")
+    assert meta()["version"] == "starter-2"
+    for d in ("models", "pretrained"):
+        shutil.rmtree(tmp_root / d, ignore_errors=True)
     client.post("/api/models/rescan", headers=h)

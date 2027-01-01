@@ -31,6 +31,10 @@ FUTURE_MARKERS = {"TOMORROW"}
 OBJECT_CASE = {"I": "me", "we": "us", "he": "him", "she": "her", "they": "them"}
 POSSESSIVE = {"I": "my", "you": "your", "we": "our", "he": "his", "she": "her", "they": "their"}
 SUBJECT_INFERRED_I = {"want", "need", "understand", "know", "like"}
+# Nouns that are "had", not "been": "I PAIN" -> "I have pain".
+HAVE_NOUNS = {"pain", "fever", "headache", "problem"}
+# Single-noun utterances said as an alert: "THIEF" -> "Thief!"
+EXCLAIM_NOUNS = {"accident", "thief", "fire"}
 
 
 @dataclass
@@ -183,11 +187,12 @@ def _statement(c: _Clause, please: bool) -> tuple[str, str]:
         subj = c.subject
         main = verbs[0]
         infinitive = None
-        if "want" in verbs and len(verbs) > 1:
-            main = "want"
-            other = next(v for v in verbs if v != "want")
+        modal = next((m for m in ("want", "need") if m in verbs), None)
+        if modal and len(verbs) > 1:
+            main = modal
+            other = next(v for v in verbs if v != modal)
             if other == "help" and not c.nps and not c.object_pronouns:
-                c.nps.append("help")  # "HELP WANT" -> "want help"
+                c.nps.append("help")  # "HELP WANT" -> "want help", "I HELP NEED" -> "I need help"
             else:
                 infinitive = other
         if subj is None and main in SUBJECT_INFERRED_I:
@@ -221,7 +226,30 @@ def _statement(c: _Clause, please: bool) -> tuple[str, str]:
             return f"{subj_word} will{neg} be {adj}{t}.", "adjective-predicate"
         return f"{subj_word} {be}{neg} {adj}{t}.", "adjective-predicate"
 
+    if c.nps and c.subject:
+        # pronoun + noun, no verb: "I PAIN" -> "I have pain.", "YOU DOCTOR" -> "You are a doctor."
+        np = c.nps[0]
+        noun = np[4:] if np.startswith("the ") else np
+        neg = " not" if c.negated else ""
+        if noun in HAVE_NOUNS:
+            if c.tense == "past":
+                return f"{c.subject} {'did not have' if c.negated else 'had'} {noun}{t}.", "subject-have"
+            if c.tense == "future":
+                return f"{c.subject} will{neg} have {noun}{t}.", "subject-have"
+            have = "have" if c.subject in ("I", "you", "we", "they") else "has"
+            return (f"{c.subject} {_do(c.subject, 'present')} not have {noun}{t}." if c.negated
+                    else f"{c.subject} {have} {noun}{t}."), "subject-have"
+        if np.startswith("the "):
+            np = ("an " if noun[:1] in "aeiou" else "a ") + noun
+        be = _be(c.subject, c.tense)
+        if be == "will be":
+            return f"{c.subject} will{neg} be {np}{t}.", "subject-noun"
+        return f"{c.subject} {be}{neg} {np}{t}.", "subject-noun"
+
     if c.nps:
+        if len(c.nps) == 1 and not c.time and not c.negated and not please and c.nps[0].startswith("the "):
+            # a single noun on its own is an exclamation/label, not "the accident"
+            return f"{_cap(c.nps[0][4:])}!" if c.nps[0][4:] in EXCLAIM_NOUNS else f"{_cap(c.nps[0][4:])}.", "noun-single"
         if len(c.nps) == 1 and c.time:
             np = c.nps[0]
             be = {"past": "was", "future": "is", "present": "is"}[c.tense]

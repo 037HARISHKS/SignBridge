@@ -14,6 +14,7 @@ from .features import FEATURE_SPEC_VERSION, N_HAND, N_POSE
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RAW_DIR = ROOT / "ai" / "dataset" / "raw"
+DEFAULT_EXTERNAL_DIR = ROOT / "ai" / "dataset" / "external"  # public datasets converted to landmarks (in git)
 DEFAULT_VOCAB = ROOT / "ai" / "dataset" / "annotations" / "vocabulary.json"
 DEFAULT_SPLITS = ROOT / "ai" / "dataset" / "processed" / "splits.json"
 SAMPLE_SCHEMA = "signbridge-sample/1"
@@ -112,13 +113,14 @@ def validate_sample(sample: dict[str, Any], allowed_labels: set[str] | None = No
     return problems
 
 
-def load_dataset(raw_dir: Path = DEFAULT_RAW_DIR, vocab_path: Path | None = DEFAULT_VOCAB,
+def load_dataset(raw_dir: Path | list[Path] = DEFAULT_RAW_DIR, vocab_path: Path | None = DEFAULT_VOCAB,
                  include_bad: bool = False, min_hand_ratio: float = 0.3) -> ValidationReport:
-    """Load and validate every sample under ``raw_dir``."""
+    """Load and validate every sample under ``raw_dir`` (one folder or several)."""
     allowed = set(vocabulary_labels(load_vocabulary(vocab_path))) if vocab_path else None
     report = ValidationReport()
     seen_ids: set[str] = set()
-    for path in iter_sample_files(raw_dir):
+    dirs = raw_dir if isinstance(raw_dir, (list, tuple)) else [raw_dir]
+    for path in (p for d in dirs for p in iter_sample_files(d)):
         report.total_files += 1
         try:
             sample = read_sample(path)
@@ -197,10 +199,32 @@ def make_split(samples: list[dict[str, Any]], seed: int = 42, test_participants:
         rng.shuffle(shuffled)
         n_test = max(1, round(len(parts) * 0.2))
         n_val = max(1, round(len(parts) * 0.2))
-        test_p = test_participants or shuffled[:n_test]
+        labels_of = {p: {s["label"] for s in by_part[p]} for p in parts}
+
+        def hold_out(pool: list[str], n: int, keep: list[str]) -> list[str]:
+            """Pick up to n participants whose every sign is also performed by someone left in training,
+            so no sign disappears from training (e.g. one person's own recordings mixed with a public dataset)."""
+            chosen: list[str] = []
+            for p in pool:
+                if len(chosen) == n:
+                    break
+                rest = [q for q in keep if q != p and q not in chosen]
+                covered = set().union(*(labels_of[q] for q in rest)) if rest else set()
+                if labels_of[p] <= covered:
+                    chosen.append(p)
+            return chosen
+
+        test_p = test_participants or hold_out(shuffled, n_test, shuffled)
         remaining = [p for p in shuffled if p not in test_p]
-        val_p = val_participants or remaining[:n_val]
+        val_p = val_participants or hold_out(remaining, n_val, remaining)
         train_p = [p for p in remaining if p not in val_p]
+        if not test_p or not val_p:
+            warnings.append("Some signs are performed by only one participant, so no signer could be held out "
+                            "for " + ("test" if not test_p else "validation") + " without losing a sign.")
+        only_train = sorted(set().union(*(labels_of[p] for p in train_p))
+                            - set().union(set(), *(labels_of[p] for p in test_p)))
+        if only_train and test_p:
+            warnings.append(f"No held-out signer for {only_train}: these signs have no test score.")
         if not train_p:
             raise ValueError("participant split left no training participants")
         ids = lambda ps: [s["id"] for p in ps for s in by_part[p]]  # noqa: E731

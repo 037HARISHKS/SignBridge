@@ -21,6 +21,7 @@ export CORS_ORIGINS="http://127.0.0.1:5174,http://localhost:5174"
 export DATABASE_URL="sqlite:///$E2E_TMP/e2e.db"
 export DATASET_DIR="$E2E_TMP/dataset"
 export MODELS_DIR="$E2E_TMP/models"
+export PRETRAINED_DIR="$E2E_TMP/pretrained"  # tests start with no model; ignore the built-in one
 export ADMIN_EMAILS="e2e-admin@example.com"
 export AUTH_RATE_LIMIT="1000/60"
 export OLLAMA_URL=""

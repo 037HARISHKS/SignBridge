@@ -33,6 +33,28 @@ Details not confirmed from primary sources: INCLUDE's signer count (7, from a
 secondary table) and resolution; FDMSE-ISL's word list. Check them before
 quoting them in the report.
 
+### Small public dataset used for the built-in starter model
+
+| Dataset | Size | Licence | Content |
+|---|---|---|---|
+| **ISL emergency words** (Mendeley Data, DOI 10.17632/2vfdm42337.1) | 790 MB cropped videos (2.6 GB raw) | CC BY 4.0, open download | 8 words (accident, call, doctor, help, hot, lose, pain, thief), 26 signers (12 male, 14 female, aged 22–26), two videos per signer and word |
+
+Also checked (January 2027): *Amrita SLR Real-Time ISL* (Mendeley, CC BY 4.0,
+1.47 GB, 50 signs, 7 signers, about 16 videos per sign; word list not
+published); *Silent Voice* (IEEE DataPort, 95 MB of INCLUDE landmarks, but
+login required, licence stated as both CC BY and CC BY-NC-SA, and a different
+landmark layout); an ISL alphabet NumPy set (IEEE DataPort, letters only,
+login required).
+
+`python -m ai.scripts.import_isl_emergency` converts the emergency-words zips
+to landmark samples in `ai/dataset/external/isl-emergency/`, with one
+pseudonymous participant id per signer, so train/test splits keep each signer
+on one side. No video is stored or redistributed. Training uses these samples
+together with your own recordings by default (`--no-external` to exclude them).
+When one person's recordings are mixed with the public data, the split never
+holds out a signer whose signs nobody else performed, and reports those signs
+as having no test score.
+
 ## 2. Custom collection workflow (implemented)
 
 Because the most suitable large dataset needs approval and the open one needs

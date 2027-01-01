@@ -151,6 +151,7 @@ export function ModelBadge({ model, modelError }: { model: ModelMetadata | null;
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge tone="brand">{model.version}</Badge>
       {model.synthetic && <Badge tone="red">SYNTHETIC test model · not ISL</Badge>}
+      {model.pretrained && <Badge tone="slate">built-in starter model · {model.labels.filter((l) => !l.startsWith('_')).length} signs</Badge>}
     </span>
   );
 }

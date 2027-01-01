@@ -126,3 +126,16 @@ def test_end_to_end_train_export_evaluate(synthetic_dir, tmp_path):
     rep = evaluate(out, synthetic_dir, "test")
     assert rep["accuracy"] == pytest.approx(ev["test"]["accuracy"], abs=1e-9)
     assert (out / "confusion_matrix_test.csv").exists()
+
+
+def test_split_never_drops_a_sign_only_one_signer_performed():
+    """One person's own recordings mixed with a many-signer public dataset: that person stays in training."""
+    from ai.training.dataset import make_split
+    samples = [{"id": f"e{i}{lab}", "label": lab, "participant_id": f"EMG{i:02d}"}
+               for i in range(26) for lab in ("DOCTOR", "HELP", "PAIN")]
+    samples += [{"id": f"u{j}", "label": "HELLO", "participant_id": "P01"} for j in range(15)]
+    for seed in range(10):
+        split = make_split(samples, seed=seed)
+        assert "P01" in split.participants["train"]
+        assert split.participants["test"] and split.participants["val"]
+        assert any("HELLO" in w for w in split.warnings)  # no held-out signer for HELLO: reported, not hidden

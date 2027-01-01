@@ -126,6 +126,24 @@ External datasets (e.g. INCLUDE, CC BY 4.0) can be converted with
 `ai/scripts/extract_landmarks_from_video.py`. See `docs/DATASETS.md` for the
 dataset investigation, licences, the consent workflow and split rules.
 
+## Built-in starter model (public dataset)
+
+SignBridge can ship a model that already knows some ISL signs, trained on a
+public dataset, so recognition works on a fresh install without recording.
+
+1. Download the 8 `*_Cropped.zip` files (about 790 MB) of the
+   [ISL emergency-words dataset](https://data.mendeley.com/datasets/2vfdm42337/1)
+   (CC BY 4.0; 8 words, 26 signers) in a browser into one folder.
+2. `pip install -r ai/requirements-video.txt` (once; `.venv/bin/pip` or `.venv\Scripts\pip`).
+3. `python -m ai.scripts.import_isl_emergency --zips <that folder>`: converts the
+   videos to landmarks in `ai/dataset/external/isl-emergency/` (a few MB; the
+   zips can be deleted afterwards).
+4. `python -m ai.training.train --pretrained`: writes `ai/pretrained/isl-starter-*`.
+
+Commit `ai/dataset/external/` and `ai/pretrained/`; every clone then has the
+starter model. A model you train yourself always replaces it and, by default,
+also includes the public data. See `ai/pretrained/README.md`.
+
 ## Tests
 
 ```bash
